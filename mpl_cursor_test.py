@@ -1,6 +1,8 @@
 import time
 import numpy as np
 import matplotlib.pyplot as plt
+import argparse
+import pandas as pd
 
 # How to use:
 # - Click (press and release within 100ms) on a point to select it.
@@ -11,6 +13,8 @@ import matplotlib.pyplot as plt
 # - Close the plot window to save modified y values to 'modified_data_y.txt'.
 
 # TODO
+# 1. let the user run this on a data frame with multiple y-columns. The script is re-run for each y-column, saving the the modified y-values to a new file at the very end
+# e.g. python mpl_cursor_test.py data.csv --pd_read_csv_args 'index_col=0' 'skiprows=3' --y_cols col1 col2 col3 --out modified_data.csv
 # 3. does this work with multiple subplots? ie. can I select points in one subplot only? Easy workaround: if we want to modify multiple subplots, just run multiple instances of the script, one for each y-column.
 # 4. add a "all-plot time-wise" selection mode (press y to enable), selects all points in the time range across all subplots.
 # 5. consider implementing this as a class
@@ -43,17 +47,12 @@ def load_data():
     return x_vals, y_vals.astype(float)
 
 
-def main():
-    x, y = load_data()
+def modify_plot(fig, ax, x, y):
     # start with no points selected or modified
     modified_y = y.copy()
     selected_mask = np.zeros_like(x, dtype=bool)
 
-
-    fig, ax = plt.subplots()
     ax.set_title('Click (<100ms) to select one point, hold+drag for box select')
-    ax.set_xlabel('x')
-    ax.set_ylabel('y')
 
     # plot the data
     # offsets is an (N, 2) array of x/y pairs
@@ -94,7 +93,7 @@ def main():
         ax.axvline(0, color='orange', linestyle='--', linewidth=1.2, visible=False),
     )
     mode_text = fig.text(0.02, 0.95, '', color='crimson', fontsize=10,
-                         ha='left', va='top', transform=fig.transFigure)
+                        ha='left', va='top', transform=fig.transFigure)
     time_select = {'active': False, 'start': None, 'lines': time_lines}
 
     def update_plot(needs_draw=True):
@@ -306,8 +305,66 @@ def main():
     update_plot()
     plt.show()
 
-    np.savetxt('modified_data_y.txt', modified_y)
-    np.savetxt('data_x.txt', x)
+    return modified_y
+
+def main():
+    import argparse
+
+    parser = argparse.ArgumentParser(description=
+    '''Interactive matplotlib cursor for selecting and modifying data points.
+    \n
+    When run, this script will display a plot of the data from the specified CSV file.
+    \n
+    You can click once to select a single point, or click and drag to select a range of points. 
+    \n
+    Press 't' to toggle 'time-select' mode: click once to set the start of the time range, then click again to set the end of the time range.
+    \n 
+    Selected points will be highlighted in orange.
+    \n
+    Press 'backspace' or 'delete' to set the y-values of the selected points to NaN.
+    \n
+    Clicking somewhere else in the plot will clear the selection and start a new selection.
+    \n
+    Press 'r' to reset all modifications.
+    \n
+    Close the plot window to move to the next y-column, or to save the modified data to the output file if no more y-columns remain.
+    \n
+    Example usage:
+    \n
+    python mpl_cursor_test.py data.csv modified_data.csv --y_cols temperature humidity --pd_read_csv_args skiprows=[1,2,3] na_values=["-9999"] --pd_to_csv_args float_format="%.3f" index=False na_rep="-9999"
+    '''
+    )
+
+    # arguments:
+    # 1. data file path (required, first argument)
+    # 2. output file path (required, second argument)
+    # 3. optional: additional arguments for pandas read_csv (as key=value pairs)
+    # 4. optional: y column names (defaults to all columns except index)
+
+    parser.add_argument('data_file', type=str, help='Path to the input data file (CSV format).')
+    parser.add_argument('output_file', type=str, help='Path to the output data file (CSV format).')
+    parser.add_argument('--y_cols', nargs='*', default=None, help='Names of y columns to modify. If not provided, all columns except index will be used.')
+    parser.add_argument('--pd_read_csv_args', nargs='*', default=[], help='Additional arguments for pandas read_csv as key=value pairs.')
+    parser.add_argument('--pd_to_csv_args', nargs='*', default=[], help='Additional arguments for pandas to_csv as key=value pairs.')
+    
+    args = parser.parse_args()
+
+    data = pd.read_csv(args.data_file, **{k: eval(v) for k, v in (arg.split('=') for arg in args.pd_read_csv_args)})
+    y_cols = args.y_cols if args.y_cols is not None else [col for col in data.columns if col != data.index.name]
+
+    for y_col in y_cols:
+        x = data.index.values
+        y = data[y_col].values.astype(float)
+
+        fig, ax = plt.subplots()
+        ax.set_xlabel(data.index.name if data.index.name is not None else 'Index')
+        ax.set_ylabel(y_col)
+
+        data[y_col] = modify_plot(fig, ax, x, y)
+
+        plt.close(fig)
+
+    data.to_csv(args.output_file, **{k: eval(v) for k, v in (arg.split('=') for arg in args.pd_to_csv_args)})
 
 
 if __name__ == '__main__':
