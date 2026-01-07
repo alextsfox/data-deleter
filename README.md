@@ -15,15 +15,15 @@ In the plot window, you can:
 Close the plot window to move on to the next requested column. 
 When the final plot window is closed, the modified dataframe is saved to the specified output file, rewriting it if it exists.
 
-Example usage: the following command will read `data.csv`, skipping rows [0,2,3], parsing the value `-9999` as NaN, parsing the `TIMESTAMP` column into a datetime, and setting the `TIMESTAMP` column as the x-values for the plot. It will display 2 plots: first, one for the `temperature` column, then the `humidity` column. When the final plot is closed the file will be saved to `modified_data.csv`, writing all NaNs to the string `-9999`.
+Example usage: the following command will read `brooklyn_snotel.csv`, skipping rows [0,2,3], parsing the value `-9999` as NaN, parsing the `TIMESTAMP` column into a datetime, and setting the `TIMESTAMP` column as the x-values for the plot. It will display 2 plots: first, one for the `temperature` column, then the `humidity` column. When the final plot is closed the file will be saved to `brooklyn_modified.csv`, writing all NaNs to the string `-9999`.
 
 ```bash
-python mpl_cursor_test.py \
-data.csv \
-modified_data.csv \
---y_cols temperature humidity \
---pd_read_csv_args skiprows=[0,2,3] na_values=["-9999"] index_col="TIMESTAMP" parse_dates=["TIMESTAMP"] \
---pd_to_csv_args index=True na_rep="-9999"
+python data_deleter.py \
+brooklyn_snotel.csv \
+brooklyn_modified.csv \
+--y_cols 'Snow Water Equivalent (in)' 'Snow Depth (in)' 'Air Temperature Observed (degF)' \
+--pd_read_csv_kwargs skiprows=62 na_values=-9999 index_col='"Date"' parse_dates=['"Date"'] \
+--pd_to_csv_kwargs index=True na_rep=-9999
 ```
 
 For more info on command line usage, run `data_deleter.py -h`.

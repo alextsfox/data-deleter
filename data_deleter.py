@@ -6,6 +6,7 @@ Created: January 2026
 
 import time, argparse, textwrap
 import matplotlib.pyplot as plt
+from matplotlib.dates import date2num
 import pandas as pd
 import numpy as np
 
@@ -30,6 +31,7 @@ class InteractivePlot:
         self.y = np.atleast_1d(y)
         self.modified_y = self.y.copy()
         self.selected_mask = np.zeros_like(self.y, dtype=bool)
+        self.x_is_date = np.issubdtype(self.x.dtype, np.datetime64)
 
         # plot elements
         self.scatter = ax.scatter(
@@ -126,7 +128,10 @@ class InteractivePlot:
         self.fig.canvas.draw_idle()
 
         # update selected mask
-        mask = (self.x >= xmin) & (self.x <= xmax) & (~np.isnan(self.modified_y))
+        if self.x_is_date:
+            mask = (date2num(self.x) >= xmin) & (date2num(self.x) <= xmax) & (~np.isnan(self.modified_y))
+        else:
+            mask = (self.x >= xmin) & (self.x <= xmax) & (~np.isnan(self.modified_y))
         if not np.array_equal(self.selected_mask, mask):
             self.selected_mask[:] = mask
             self.update_plot()
@@ -226,7 +231,8 @@ class InteractivePlot:
             press_duration < CLICK_THRESHOLD/1000.0 
             or (abs(x1 - x0)/xrange < 0.0001 and abs(y1 - y0)/yrange < 0.0001)
         ):
-            self.selection_box.set_visible(False)
+            self.cancel_drag_mode()
+            self.cancel_time_mode()
             self.select_single_point(event)
             return
 
@@ -241,12 +247,18 @@ class InteractivePlot:
 
         self.fig.canvas.draw_idle()
 
-        # update selected mask
-        mask = (
-            (self.x >= xmin) & (self.x <= xmax) &
-            (self.modified_y >= ymin) & (self.modified_y <= ymax) &
-            (~np.isnan(self.modified_y))
-        )
+        if self.x_is_date:
+            mask = (
+                (date2num(self.x) >= xmin) & (date2num(self.x) <= xmax) &
+                (self.modified_y >= ymin) & (self.modified_y <= ymax) &
+                (~np.isnan(self.modified_y))
+            )
+        else:
+            mask = (
+                (self.x >= xmin) & (self.x <= xmax) &
+                (self.modified_y >= ymin) & (self.modified_y <= ymax) &
+                (~np.isnan(self.modified_y))
+            )
         if np.array_equal(self.selected_mask, mask):
             return  # nothing changed
         self.selected_mask[:] = mask
@@ -287,6 +299,8 @@ def main():
         fig, ax = plt.subplots()
         ax.set_xlabel(data.index.name if data.index.name is not None else 'Index')
         ax.set_ylabel(y_col)
+
+        ax.set_xlim(x.min(), x.max())
 
         data[y_col] = run_interactive_plot(fig, ax, x, y)
 
