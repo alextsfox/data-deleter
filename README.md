@@ -15,7 +15,9 @@ In the plot window, you can:
 Close the plot window to move on to the next requested column. 
 When the final plot window is closed, the modified dataframe is saved to the specified output file, rewriting it if it exists.
 
-Example usage: the following command will read `brooklyn_snotel.csv`, skipping rows [0,2,3], parsing the value `-9999` as NaN, parsing the `TIMESTAMP` column into a datetime, and setting the `TIMESTAMP` column as the x-values for the plot. It will display 2 plots: first, one for the `temperature` column, then the `humidity` column. When the final plot is closed the file will be saved to `brooklyn_modified.csv`, writing all NaNs to the string `-9999`.
+Example usage: the following command will read `brooklyn_snotel.csv`, skipping the first 62 rows, parsing the value `-9999` as NaN, parsing the `Date` column into a datetime, and setting the `Date` column as the x-values for each plot. It will display 3 plots: first, one for SWE, one for Snow Depth, and one for Air Temperature. When the final plot is closed the file will be saved to `brooklyn_modified.csv`, writing all NaNs to the string `-9999` and writing the Date column in as the index.
+
+Note that any quoted arguments will have to be bracketed by escape characters so that the shell doesn't strip them when it gets passed to python.
 
 ```bash
 python data_deleter.py \
