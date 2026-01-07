@@ -1,0 +1,29 @@
+data_deleter is an interactive python script that lets you interactively select and delete points on a matplotlib plot, then save the resulting data to a csv file.
+
+I created this script to help with initial quality control on raw meteorological data, to quickly remove erroneous points.
+
+
+When run, this script will read in provided data file and display a scatter plot of the requested column, with the csv's index as the x-axis.
+
+In the plot window, you can:
+* Click to select a single point or to clear the selection.
+* Click and drag to select points within a box
+* Press 't' to ender "time selection" mode: click once to select the starting timepoint, and again to select the ending timepoint. All datapoint between the start and end timepoints will be selected.
+* Press 'backspace' or 'delete' to set the y-values of all selected points to NaN
+* Press 'r' to reset all changes.
+
+Close the plot window to move on to the next requested column. 
+When the final plot window is closed, the modified dataframe is saved to the specified output file, rewriting it if it exists.
+
+Example usage: the following command will read `data.csv`, skipping rows [0,2,3], parsing the value `-9999` as NaN, parsing the `TIMESTAMP` column into a datetime, and setting the `TIMESTAMP` column as the x-values for the plot. It will display 2 plots: first, one for the `temperature` column, then the `humidity` column. When the final plot is closed the file will be saved to `modified_data.csv`, writing all NaNs to the string `-9999`.
+
+```bash
+python mpl_cursor_test.py \
+data.csv \
+modified_data.csv \
+--y_cols temperature humidity \
+--pd_read_csv_args skiprows=[0,2,3] na_values=["-9999"] index_col="TIMESTAMP" parse_dates=["TIMESTAMP"] \
+--pd_to_csv_args index=True na_rep="-9999"
+```
+
+For more info on command line usage, run `data_deleter.py -h`.
