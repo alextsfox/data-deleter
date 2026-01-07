@@ -20,8 +20,12 @@ import pandas as pd
 # 5. consider implementing this as a class
 
 
-CLICK_THRESHOLD = 0.05  # seconds
-PICKER_RADIUS = 5       # display pixels
+CLICK_THRESHOLD = 0.05  # threshold (seconds) to distinguish click vs drag
+PICKER_RADIUS = 5       # "fudge factor" radius (pixels) to detect clicks
+MARKER_SIZE = 5      # size of scatter plot markers
+DEFAULT_COLOR = np.array([0.121, 0.466, 0.705, 1.0])
+SELECTION_COLOR = np.array([1.0, 0.4, 0.0, 1.0])
+EXTRA_MARKER_KWARGS = {}  # extra kwargs to pass to scatter plot markers, e.g. alpha or edgecolor.
 
 def ar1(n, phi=0.9, seed=None):
     """Generate an AR(1) time series of length n with lag-1 autocorrelation parameter phi."""
@@ -52,18 +56,16 @@ def modify_plot(fig, ax, x, y):
     modified_y = y.copy()
     selected_mask = np.zeros_like(x, dtype=bool)
 
-    ax.set_title('Click (<100ms) to select one point, hold+drag for box select')
-
     # plot the data
     # offsets is an (N, 2) array of x/y pairs
-    scatter = ax.scatter(x, modified_y, s=60, picker=PICKER_RADIUS)
+    scatter = ax.scatter(x, modified_y, s=MARKER_SIZE, picker=PICKER_RADIUS, **EXTRA_MARKER_KWARGS)
     offsets = scatter.get_offsets()
 
     # set up colors for plotting
     # default color is blue if none set
     facecolors = scatter.get_facecolors()
     if facecolors.size == 0:
-        base_rgba = np.array([0.121, 0.466, 0.705, 1.0])
+        base_rgba = DEFAULT_COLOR
         colors = np.tile(base_rgba, (len(x), 1))
         scatter.set_facecolors(colors)
     else:
@@ -77,7 +79,7 @@ def modify_plot(fig, ax, x, y):
     # colors for special states
     # nans are light gray, selected points are orange
     nan_color = np.array([0.8, 0.8, 0.8, 0.3])
-    selected_color = np.array([1.0, 0.4, 0.0, 1.0])
+    selected_color = SELECTION_COLOR
 
     # rectangle used for drag-to-select box selections
     selection_box = plt.Rectangle(
@@ -309,31 +311,34 @@ def modify_plot(fig, ax, x, y):
 
 def main():
     import argparse
+    import textwrap
 
-    parser = argparse.ArgumentParser(description=
-    '''Interactive matplotlib cursor for selecting and modifying data points.
-    \n
-    When run, this script will display a plot of the data from the specified CSV file.
-    \n
-    You can click once to select a single point, or click and drag to select a range of points. 
-    \n
-    Press 't' to toggle 'time-select' mode: click once to set the start of the time range, then click again to set the end of the time range.
-    \n 
-    Selected points will be highlighted in orange.
-    \n
-    Press 'backspace' or 'delete' to set the y-values of the selected points to NaN.
-    \n
-    Clicking somewhere else in the plot will clear the selection and start a new selection.
-    \n
-    Press 'r' to reset all modifications.
-    \n
-    Close the plot window to move to the next y-column, or to save the modified data to the output file if no more y-columns remain.
-    \n
-    Example usage:
-    \n
-    python mpl_cursor_test.py data.csv modified_data.csv --y_cols temperature humidity --pd_read_csv_args skiprows=[1,2,3] na_values=["-9999"] --pd_to_csv_args float_format="%.3f" index=False na_rep="-9999"
+    parser = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=textwrap.dedent(
     '''
-    )
+    Interactive matplotlib cursor for selecting and modifying data points.
+
+        When run, this script will display a plot of the data from the specified CSV file.
+        * To select a single point, click once
+        * To select points within a bounding box, click and (slowly) drag to select points.
+        * Press "t" to enter time-wise selection mode: click once to set the start of the time range, then click again to set the end of the time range.
+        * Press 'backspace' or 'delete' to set the y-values of the selected points to NaN.
+        * Press 'r' to reset all modifications.
+        * Click somewhere else in the plot to clear the current selection, or to start a new selection.
+        * If you selected multiple y-columns, closing the plot window to move on to the next column.
+        * If no more columns remain after closing the plot window, the a copy of the original file will be saved to the output path, with any deleted points set to NaN.
+        
+        Example usage: the following command will read 'data.csv' by skipping rows [0,2,3], parse -9999 as NaN, parse the TIMESTAMP column into a datetime, and set it as the index.
+        It will then plot the 'temperature' and 'humidity' columns for modification, against the TIMESTAMP index.
+        Finally, it will save the modified data to 'modified_data.csv', writing -9999 for NaNs and including the index (TIMESTAMP) in the output file.
+            
+            python mpl_cursor_test.py \\
+            data.csv \\
+            modified_data.csv \\
+            --y_cols temperature humidity \\
+            --pd_read_csv_args skiprows=[0,2,3] na_values=["-9999"] index_col="TIMESTAMP" parse_dates=["TIMESTAMP"] \\
+            --pd_to_csv_args index=True na_rep="-9999"
+    '''
+    ))
 
     # arguments:
     # 1. data file path (required, first argument)
